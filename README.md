@@ -31,6 +31,18 @@ AURA is a Windows desktop application that uses a webcam to track hand gestures 
 
 The [browser demo](https://project-aura-322.netlify.app/) requests camera access when you click “Try the demo.” It tracks hands (not faces) locally in your browser and applies gestures only to the sample preview. It does not listen for voice or control your laptop; use the Windows app below for desktop control.
 
+## AURA desktop companion
+
+AURA also includes a local desktop control centre with an overview, voice and gesture settings, a private notes-based workflow memory, and a safety/privacy panel. The companion launches the existing gesture/voice controller in safe preview mode; the camera preview is shown in its own OpenCV window.
+
+After setup, launch the companion:
+
+```powershell
+.\aura_desktop.ps1
+```
+
+The companion stores preferences in `aura_settings.json` and saved notes in `aura_memory.db` in the project folder. These files stay local and are excluded from Git. The Memory page currently provides user-managed notes; it is not an autonomous AI memory or local language model.
+
 ## Controls
 
 | Gesture or command | Action |
