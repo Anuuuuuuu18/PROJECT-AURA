@@ -25,7 +25,7 @@ import sys
 import time
 
 import cv2
-from voice_control import VoiceListener, launch_application, load_openai_api_key
+from voice_control import VoiceListener, VoiceSpeaker, launch_application, load_openai_api_key
 
 from main import (
     DETECTION_CONFIDENCE,
@@ -246,9 +246,12 @@ def run(args):
         raise SystemExit(f"Could not open camera {args.camera}. Try --camera 1")
 
     voice = None
+    speaker = VoiceSpeaker(gender=args.voice_gender) if not args.no_voice else None
     if not args.no_voice:
         voice = VoiceListener(args.voice_model, openai_api_key=api_key)
         voice.start()
+        if speaker:
+            speaker.say("AURA is online. I'm listening. Say hello, ask for help, or give me a command.")
 
     try:
         prev = time.time()
@@ -286,22 +289,29 @@ def run(args):
                 if voice:
                     for command in voice.get_commands():
                         now = time.time()
-                        if command.action == "resume":
+                        if command.action == "speak":
+                            ctl.note("AURA: speaking", now)
+                            if speaker:
+                                speaker.say(command.target)
+                        elif command.action == "resume":
                             if ctl.paused:
                                 ctl.toggle_pause(now)
                             ctl.note("VOICE: controls resumed", now)
+                            if speaker: speaker.say("Controls resumed.")
                         elif command.action == "pause":
                             if not ctl.paused:
                                 ctl.toggle_pause(now)
                             ctl.note("VOICE: controls paused", now)
+                            if speaker: speaker.say("Controls paused.")
                         elif command.action == "open_app":
                             if not args.live:
                                 ctl.note(f"VOICE TEST: would open {command.target}", now)
                             elif ctl.paused:
                                 ctl.note("VOICE: say 'resume AURA' before opening apps", now)
                             else:
-                                _, message = launch_application(command.target)
+                                ok, message = launch_application(command.target)
                                 ctl.note(f"VOICE: {message}", now)
+                                if speaker: speaker.say(message if ok else f"Sorry, I {message}.")
                         elif command.action == "scroll":
                             if ctl.paused:
                                 ctl.note("VOICE: say 'resume AURA' before scrolling", now)
@@ -311,8 +321,10 @@ def run(args):
                                 amount = command.amount if command.direction == "up" else -command.amount
                                 pyautogui.scroll(amount)
                                 ctl.note(f"VOICE: scroll {command.direction}", now)
+                                if speaker: speaker.say(f"Scrolling {command.direction}.")
                         else:
                             ctl.note(f"HEARD: {command.transcript[:48]}", now)
+                            if speaker: speaker.say("I heard you, but I don't have an action for that yet. Say help for commands.")
                         if command.error:
                             voice.status = command.error
                             ctl.note(f"VOICE: {command.error}"[:70], now)
@@ -333,6 +345,8 @@ def run(args):
         cv2.destroyAllWindows()
         if voice:
             voice.stop()
+        if speaker:
+            speaker.stop()
 
 
 def main():
@@ -342,6 +356,8 @@ def main():
     parser.add_argument("--no-voice", action="store_true", help="disable voice commands")
     parser.add_argument("--voice-model", default="vosk-model-small-en-in-0.4",
                         help="path to the offline Vosk English (India) model folder")
+    parser.add_argument("--voice-gender", choices=("female", "male"), default="female",
+                        help="select the Windows speech voice (female or male)")
     parser.add_argument("--openai", action="store_true",
                         help="use OpenAI for cloud transcription and command interpretation (requires API key)")
     args = parser.parse_args()

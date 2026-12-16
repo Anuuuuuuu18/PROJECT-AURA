@@ -17,7 +17,10 @@ from voice_control import (
 class LocalCommandTests(unittest.TestCase):
     def test_parses_safe_local_actions(self):
         self.assertEqual(_local_command("resume AURA").action, "resume")
+        self.assertEqual(_local_command("hello").action, "speak")
+        self.assertIn("I'm AURA", _local_command("who are you").target)
         self.assertEqual(_local_command("open Chrome").target, "chrome")
+        self.assertEqual(_local_command("what can you do").action, "speak")
 
     def test_caps_spoken_scroll_amount(self):
         command = _local_command("scroll down 99")
