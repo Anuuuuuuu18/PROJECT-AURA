@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea,
     QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
 )
@@ -106,6 +106,11 @@ class AURA(QMainWindow):
     def voice_page(self):
         w=QWidget(); l=QVBoxLayout(w); l.addWidget(self.heading("VOICE INTERACTION","VoiceMind","Offline speech recognition is the default. Cloud transcription is optional and is not enabled here."))
         p=Panel(); self.voice_check=QCheckBox("Enable microphone / offline voice commands"); self.voice_check.setChecked(self.settings.get("voice",True)); self.voice_check.stateChanged.connect(self.persist_checks); p.box.addWidget(self.voice_check)
+        p.box.addWidget(QLabel("AURA speaking voice"))
+        self.voice_gender=QComboBox(); self.voice_gender.addItems(["Female voice","Male voice"])
+        self.voice_gender.setCurrentIndex(1 if self.settings.get("voice_gender","female")=="male" else 0)
+        self.voice_gender.currentIndexChanged.connect(self.persist_checks); p.box.addWidget(self.voice_gender)
+        voice_note=QLabel("AURA speaks confirmations and replies aloud. Available voices depend on the Windows speech voices installed on your PC."); voice_note.setObjectName("Muted"); voice_note.setWordWrap(True); p.box.addWidget(voice_note)
         l.addWidget(p); l.addStretch(); return w
 
     def hand_page(self):
@@ -154,17 +159,19 @@ class AURA(QMainWindow):
 
     def persist_checks(self):
         self.settings["voice"]=self.voice_check.isChecked()
+        self.settings["voice_gender"]="male" if self.voice_gender.currentIndex()==1 else "female"
         self.save_settings()
 
     def reset_settings(self):
-        self.settings={"voice":True,"confirm_live":True}; self.save_settings()
+        self.settings={"voice":True,"voice_gender":"female","confirm_live":True}; self.save_settings()
         self.voice_check.setChecked(True)
+        self.voice_gender.setCurrentIndex(0)
 
     def start_safe(self):
         if self.process and self.process.poll() is None: return
         python=ROOT/".venv"/"Scripts"/"python.exe"
         if not python.exists(): python=Path(sys.executable)
-        args=[str(python),str(ROOT/"aura_controls.py")]
+        args=[str(python),str(ROOT/"aura_controls.py"),"--voice-gender",self.settings.get("voice_gender","female")]
         if not self.voice_check.isChecked(): args.append("--no-voice")
         try:
             self.process=subprocess.Popen(args,cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
