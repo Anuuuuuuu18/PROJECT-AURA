@@ -25,7 +25,7 @@ if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
 if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Check the Python version and internet connection." }
 
 Write-Host ""
-Write-Host "Setup complete. Checking AURA..." -ForegroundColor Green
+& $venvPython -m pip install "PySide6>=6.7,<7"`nif ($LASTEXITCODE -ne 0) { throw "Desktop interface installation failed." }`n`nWrite-Host "Setup complete. Checking AURA..." -ForegroundColor Green
 & $venvPython aura_doctor.py
 if ($LASTEXITCODE -ne 0) {
     Write-Warning "Setup finished, but one or more checks need attention. Read the diagnostics above."
