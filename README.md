@@ -50,16 +50,34 @@ Keep your hand clearly visible in the camera. A face in view alone does not trig
 
 ## Getting started
 
-Requirements: Windows and Python 3.10 or later.
+Requirements: Windows and Python 3.10–3.12.
+
+**Recommended first-time setup (PowerShell):**
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python aura_controls.py --live
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\setup.ps1
 ```
 
-Allow camera and microphone access when prompted. Press `P` to pause or resume, and `Q` or `Esc` to quit. Run `python aura_controls.py` without `--live` for a dry run.
+This creates a local `.venv`, installs the pinned dependencies and checks the offline voice model and devices. To run the diagnostics again:
+
+```powershell
+.\.venv\Scripts\python.exe aura_doctor.py --camera
+```
+
+**Start AURA in safe preview mode first:**
+
+```powershell
+.\start_aura.ps1
+```
+
+Safe dry-run is the default: gestures are recognised, but the mouse is not moved or clicked. When you are ready to enable desktop control:
+
+```powershell
+.\start_aura.ps1 -Live
+```
+
+Live mode starts paused. Hold an open palm for 1.5 seconds or say “Resume AURA” to begin. Press `P` to pause/resume manually, and `Q` or `Esc` to quit. You can add `-NoVoice` to disable the microphone, or `-Camera 1` to select another webcam.
 
 ### Optional OpenAI voice enhancement
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import os
 import sys
 from pathlib import Path
 
@@ -16,6 +15,15 @@ REQUIRED = {
     "sounddevice": "sounddevice",
     "dotenv": "python-dotenv",
 }
+
+def model_files_present(root: Path = ROOT) -> bool:
+    model = root / "vosk-model-small-en-in-0.4"
+    required = (
+        model / "am" / "final.mdl",
+        model / "conf" / "model.conf",
+        model / "graph" / "HCLG.fst",
+    )
+    return all(path.is_file() for path in required)
 
 def report(ok: bool | None, label: str, detail: str) -> None:
     tag = "PASS" if ok is True else "WARN" if ok is None else "FAIL"
@@ -35,14 +43,8 @@ def main() -> int:
         report(present, package, "installed" if present else "not installed")
         failures += not present
 
-    model = ROOT / "vosk-model-small-en-in-0.4"
-    model_checks = [
-        model / "am" / "final.mdl",
-        model / "conf" / "model.conf",
-        model / "graph" / "HCLG.fst",
-    ]
-    model_ok = all(path.is_file() for path in model_checks)
-    report(model_ok, "Offline voice model", str(model) if model_ok else "model files are incomplete")
+    model_ok = model_files_present()
+    report(model_ok, "Offline voice model", str(ROOT / "vosk-model-small-en-in-0.4") if model_ok else "model files are incomplete")
     failures += not model_ok
 
     if importlib.util.find_spec("sounddevice"):
