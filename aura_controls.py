@@ -250,88 +250,89 @@ def run(args):
         voice = VoiceListener(args.voice_model, openai_api_key=api_key)
         voice.start()
 
-    prev = time.time()
-    with mp_hands.Hands(
-        static_image_mode=False,
-        max_num_hands=1,
-        min_detection_confidence=DETECTION_CONFIDENCE,
-        min_tracking_confidence=TRACKING_CONFIDENCE,
-    ) as hands:
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                print("Camera frame not received, stopping.")
-                break
+    try:
+        prev = time.time()
+        with mp_hands.Hands(
+            static_image_mode=False,
+            max_num_hands=1,
+            min_detection_confidence=DETECTION_CONFIDENCE,
+            min_tracking_confidence=TRACKING_CONFIDENCE,
+        ) as hands:
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    print("Camera frame not received, stopping.")
+                    break
 
-            frame = cv2.flip(frame, 1)
-            result = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-            now = time.time()
-            gesture = None
+                frame = cv2.flip(frame, 1)
+                result = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+                now = time.time()
+                gesture = None
 
-            if result.multi_hand_landmarks:
-                hand_lms = result.multi_hand_landmarks[0]
-                lm = hand_lms.landmark
-                gesture = smoother.update("main", classify(lm, fingers_up(lm)))
-                ctl.update(lm, gesture, now)
-                mp_draw.draw_landmarks(
-                    frame, hand_lms, mp_hands.HAND_CONNECTIONS,
-                    mp_styles.get_default_hand_landmarks_style(),
-                    mp_styles.get_default_hand_connections_style(),
-                )
-            else:
-                smoother.prune(set())
-                ctl.lost_hand()
+                if result.multi_hand_landmarks:
+                    hand_lms = result.multi_hand_landmarks[0]
+                    lm = hand_lms.landmark
+                    gesture = smoother.update("main", classify(lm, fingers_up(lm)))
+                    ctl.update(lm, gesture, now)
+                    mp_draw.draw_landmarks(
+                        frame, hand_lms, mp_hands.HAND_CONNECTIONS,
+                        mp_styles.get_default_hand_landmarks_style(),
+                        mp_styles.get_default_hand_connections_style(),
+                    )
+                else:
+                    smoother.prune(set())
+                    ctl.lost_hand()
 
-            if voice:
-                for command in voice.get_commands():
-                    now = time.time()
-                    if command.action == "resume":
-                        if ctl.paused:
-                            ctl.toggle_pause(now)
-                        ctl.note("VOICE: controls resumed", now)
-                    elif command.action == "pause":
-                        if not ctl.paused:
-                            ctl.toggle_pause(now)
-                        ctl.note("VOICE: controls paused", now)
-                    elif command.action == "open_app":
-                        if not args.live:
-                            ctl.note(f"VOICE TEST: would open {command.target}", now)
-                        elif ctl.paused:
-                            ctl.note("VOICE: say 'resume AURA' before opening apps", now)
+                if voice:
+                    for command in voice.get_commands():
+                        now = time.time()
+                        if command.action == "resume":
+                            if ctl.paused:
+                                ctl.toggle_pause(now)
+                            ctl.note("VOICE: controls resumed", now)
+                        elif command.action == "pause":
+                            if not ctl.paused:
+                                ctl.toggle_pause(now)
+                            ctl.note("VOICE: controls paused", now)
+                        elif command.action == "open_app":
+                            if not args.live:
+                                ctl.note(f"VOICE TEST: would open {command.target}", now)
+                            elif ctl.paused:
+                                ctl.note("VOICE: say 'resume AURA' before opening apps", now)
+                            else:
+                                _, message = launch_application(command.target)
+                                ctl.note(f"VOICE: {message}", now)
+                        elif command.action == "scroll":
+                            if ctl.paused:
+                                ctl.note("VOICE: say 'resume AURA' before scrolling", now)
+                            elif not args.live:
+                                ctl.note(f"VOICE TEST: would scroll {command.direction}", now)
+                            else:
+                                amount = command.amount if command.direction == "up" else -command.amount
+                                pyautogui.scroll(amount)
+                                ctl.note(f"VOICE: scroll {command.direction}", now)
                         else:
-                            _, message = launch_application(command.target)
-                            ctl.note(f"VOICE: {message}", now)
-                    elif command.action == "scroll":
-                        if ctl.paused:
-                            ctl.note("VOICE: say 'resume AURA' before scrolling", now)
-                        elif not args.live:
-                            ctl.note(f"VOICE TEST: would scroll {command.direction}", now)
-                        else:
-                            amount = command.amount if command.direction == "up" else -command.amount
-                            pyautogui.scroll(amount)
-                            ctl.note(f"VOICE: scroll {command.direction}", now)
-                    else:
-                        ctl.note(f"HEARD: {command.transcript[:48]}", now)
-                    if command.error:
-                        voice.status = command.error
-                        ctl.note(f"VOICE: {command.error}"[:70], now)
+                            ctl.note(f"HEARD: {command.transcript[:48]}", now)
+                        if command.error:
+                            voice.status = command.error
+                            ctl.note(f"VOICE: {command.error}"[:70], now)
 
-            fps = 1.0 / max(now - prev, 1e-6)
-            prev = now
-            draw_hud(frame, ctl, gesture, fps, now,
-                     voice.status if voice else "disabled")
-            cv2.imshow("AURA - Phase 2", frame)
+                fps = 1.0 / max(now - prev, 1e-6)
+                prev = now
+                draw_hud(frame, ctl, gesture, fps, now,
+                         voice.status if voice else "disabled")
+                cv2.imshow("AURA - Phase 2", frame)
 
-            key = cv2.waitKey(1) & 0xFF
-            if key in (ord("q"), 27):
-                break
-            if key == ord("p"):
-                ctl.toggle_pause(now)
-
-    cap.release()
-    cv2.destroyAllWindows()
-    if voice:
-        voice.stop()
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), 27):
+                    break
+                if key == ord("p"):
+                    ctl.toggle_pause(now)
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
+        if voice:
+            voice.stop()
 
 
 def main():
