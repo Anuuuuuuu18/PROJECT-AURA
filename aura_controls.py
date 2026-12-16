@@ -226,6 +226,62 @@ def draw_hud(frame, ctl, gesture, fps, now, voice_status="disabled"):
 
 
 # ---------------------------------------------------------------- main loop
+
+def run_voice_only(args):
+    """Run AURA's always-on voice assistant without requiring a webcam."""
+    api_key = None
+    if args.openai:
+        api_key = load_openai_api_key(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+        if not api_key:
+            raise SystemExit("OpenAI mode needs OPENAI_API_KEY in the project .env file.")
+    voice = VoiceListener(args.voice_model, openai_api_key=api_key)
+    speaker = VoiceSpeaker(gender=args.voice_gender)
+    voice.start()
+    speaker.say("AURA is online. I'm listening. Say hello, ask for help, or tell me to open an app.")
+    last_status = ""
+    try:
+        while True:
+            if voice.status != last_status:
+                print(f"[AURA VOICE] {voice.status}", flush=True)
+                last_status = voice.status
+            for command in voice.get_commands():
+                print(f"[AURA HEARD] {command.transcript}", flush=True)
+                if command.action == "speak":
+                    speaker.say(command.target)
+                elif command.action == "open_app":
+                    ok, message = launch_application(command.target)
+                    speaker.say(message if ok else f"Sorry, {message}.")
+                elif command.action == "pause":
+                    speaker.say("Voice assistant is still listening. Gesture controls are paused.")
+                elif command.action == "resume":
+                    speaker.say("I'm ready. What would you like me to do?")
+                elif command.action == "scroll":
+                    if args.live:
+                        import pyautogui
+                        amount = command.amount if command.direction == "up" else -command.amount
+                        pyautogui.scroll(amount)
+                        speaker.say(f"Scrolling {command.direction}.")
+                    else:
+                        speaker.say("Scrolling is disabled in safe mode. Restart with live control to enable it.")
+                elif command.action == "hotkey":
+                    if args.live:
+                        import pyautogui
+                        pyautogui.hotkey("win", "d")
+                        speaker.say("Showing the desktop.")
+                    else:
+                        speaker.say("That computer action needs live control. It is disabled in safe mode.")
+                else:
+                    speaker.say("I didn't understand that. Please say help, open an app, or try again.")
+                if command.error:
+                    print(f"[AURA WARNING] {command.error}", flush=True)
+            time.sleep(0.05)
+    except KeyboardInterrupt:
+        speaker.say("AURA is shutting down. See you soon.")
+    finally:
+        voice.stop()
+        speaker.stop()
+
+
 def run(args):
     if args.live and pyautogui is None:
         raise SystemExit("--live needs pyautogui and a display. Run: pip install pyautogui")
@@ -351,7 +407,8 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description="AURA Phase 2: gesture controls")
-    parser.add_argument("--live", action="store_true", help="actually control the mouse (default is dry-run)")
+    parser.add_argument("--voice-only", action="store_true", help="run the continuous voice assistant without a webcam")
+    parser.add_argument("--live", action="store_true", help="allow supported computer controls (default is safe mode)")
     parser.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
     parser.add_argument("--no-voice", action="store_true", help="disable voice commands")
     parser.add_argument("--voice-model", default="vosk-model-small-en-in-0.4",
@@ -363,7 +420,10 @@ def main():
     args = parser.parse_args()
 
     try:
-        run(args)
+        if args.voice_only:
+            run_voice_only(args)
+        else:
+            run(args)
     except KeyboardInterrupt:
         pass
     except Exception as e:

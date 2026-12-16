@@ -56,6 +56,14 @@ def _local_command(text: str, error: str = "") -> VoiceCommand:
         return VoiceCommand(text, action="speak", target="You can say open Chrome, scroll up, scroll down, pause AURA, or resume AURA. Gesture controls include pointing, pinch, and peace sign.", error=error)
     if phrase in {"thank you", "thanks"}:
         return VoiceCommand(text, action="speak", target="You're welcome. I'm here when you need me.", error=error)
+    if phrase in {"what time is it", "tell me the time"}:
+        from datetime import datetime
+        return VoiceCommand(text, action="speak", target=f"It is {datetime.now().strftime('%I:%M %p')}.", error=error)
+    if phrase in {"what is the date", "what's the date", "tell me the date"}:
+        from datetime import datetime
+        return VoiceCommand(text, action="speak", target=f"Today is {datetime.now().strftime('%A, %B %d, %Y')}.", error=error)
+    if phrase in {"minimize window", "show desktop"}:
+        return VoiceCommand(text, action="hotkey", target="win+d", error=error)
 
     scroll = re.fullmatch(r"(?:please\s+)?scroll\s+(up|down)(?:\s+(\d+))?(?:\s+please)?", phrase)
     if scroll:

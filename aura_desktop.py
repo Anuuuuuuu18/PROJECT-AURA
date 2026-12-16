@@ -98,9 +98,9 @@ class AURA(QMainWindow):
         panel=Panel(); panel.box.addWidget(QLabel("CONTROL SESSION"))
         self.status=QLabel("AURA is idle"); self.status.setStyleSheet("font-size:20px;font-weight:700;color:#efb4d2;")
         self.status.setObjectName("Status"); panel.box.addWidget(self.status)
-        row=QHBoxLayout(); self.start_button=QPushButton("Start safe preview"); self.start_button.setObjectName("Primary"); self.start_button.clicked.connect(self.start_safe); self.stop_button=QPushButton("Stop session"); self.stop_button.setObjectName("Danger"); self.stop_button.clicked.connect(self.stop_session); row.addWidget(self.start_button); row.addWidget(self.stop_button); panel.box.addLayout(row)
+        row=QHBoxLayout(); self.start_button=QPushButton("Start Voice Assistant"); self.start_button.setObjectName("Primary"); self.start_button.clicked.connect(self.start_voice); self.gesture_button=QPushButton("Start Gesture + Voice"); self.gesture_button.clicked.connect(self.start_safe); self.stop_button=QPushButton("Stop session"); self.stop_button.setObjectName("Danger"); self.stop_button.clicked.connect(self.stop_session); row.addWidget(self.start_button); row.addWidget(self.gesture_button); row.addWidget(self.stop_button); panel.box.addLayout(row)
         l.addWidget(panel)
-        info=QLabel("Safe preview recognises gestures without moving or clicking your mouse. Live desktop control remains in the original AURA controller and must be started explicitly."); info.setObjectName("Muted"); info.setWordWrap(True); l.addWidget(info); l.addStretch()
+        info=QLabel("Start Voice Assistant for continuous listening without a webcam. Start Gesture + Voice to use the camera and hand controls. Safe mode never scrolls or moves the mouse."); info.setObjectName("Muted"); info.setWordWrap(True); l.addWidget(info); l.addStretch()
         return w
 
     def voice_page(self):
@@ -166,6 +166,19 @@ class AURA(QMainWindow):
         self.settings={"voice":True,"voice_gender":"female","confirm_live":True}; self.save_settings()
         self.voice_check.setChecked(True)
         self.voice_gender.setCurrentIndex(0)
+
+    def start_voice(self):
+        if self.process and self.process.poll() is None: return
+        python=ROOT/".venv"/"Scripts"/"python.exe"
+        if not python.exists(): python=Path(sys.executable)
+        args=[str(python),str(ROOT/"aura_controls.py"),"--voice-only","--voice-gender",self.settings.get("voice_gender","female")]
+        try:
+            self.process=subprocess.Popen(args,cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+            self.status.setText("AURA voice assistant is starting — microphone active")
+        except OSError as exc:
+            QMessageBox.critical(self,"Could not start AURA",f"AURA could not launch its voice assistant.\\n\\n{exc}")
+            self.process=None
+            self.status.setText("Voice launch failed")
 
     def start_safe(self):
         if self.process and self.process.poll() is None: return

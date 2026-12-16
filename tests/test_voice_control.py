@@ -21,6 +21,8 @@ class LocalCommandTests(unittest.TestCase):
         self.assertIn("I'm AURA", _local_command("who are you").target)
         self.assertEqual(_local_command("open Chrome").target, "chrome")
         self.assertEqual(_local_command("what can you do").action, "speak")
+        self.assertIn("Today is", _local_command("what is the date").target)
+        self.assertEqual(_local_command("show desktop").action, "hotkey")
 
     def test_caps_spoken_scroll_amount(self):
         command = _local_command("scroll down 99")
