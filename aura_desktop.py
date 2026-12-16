@@ -71,7 +71,7 @@ class AURA(QMainWindow):
         nav.addStretch(); nav.addWidget(QLabel("LOCAL-FIRST • WINDOWS"))
         layout.addWidget(sidebar); layout.addWidget(self.stack,1); self.setCentralWidget(root)
         self.setStyleSheet(STYLE)
-        self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_status); self.refresh_timer.start(1200)
+        self.refresh_timer=QTimer(self); self.refresh_timer.timeout.connect(self.refresh_status); self.refresh_timer.start(500)
 
     def load_settings(self):
         try: return json.loads(SETTINGS.read_text(encoding="utf-8"))
@@ -91,8 +91,6 @@ class AURA(QMainWindow):
         w=QWidget(); l=QVBoxLayout(w); l.setSpacing(16)
         l.addWidget(self.heading("Adaptive Unified Reality Assistant","Your space. Your flow.","A local-first companion for hands-free desktop interaction."))
         grid=QGridLayout()
-        for title,desc in [("HAND FLOW","Camera-based gesture recognition"),("VOICE MIND","Offline voice commands"),("WORKFLOW MEMORY","Private notes stored on this device"),("SAFETY GUARD","Dry-run by default • live mode requires consent")]:
-            p=Panel(); t=QLabel(title); t.setObjectName("Eyebrow"); d=QLabel(desc); d.setWordWrap(True); p.box.addWidget(t); p.box.addWidget(d); grid.addWidget(p,(len(grid.indexOf(p)) if False else 0),0) if False else None
         cards=[("HAND FLOW","Camera-based gesture recognition"),("VOICE MIND","Offline voice commands"),("WORKFLOW MEMORY","Private notes stored on this device"),("SAFETY GUARD","Dry-run by default • live mode requires consent")]
         for i,(title,desc) in enumerate(cards):
             p=Panel(); t=QLabel(title); t.setObjectName("Eyebrow"); d=QLabel(desc); d.setWordWrap(True); p.box.addWidget(t); p.box.addWidget(d); grid.addWidget(p,i//2,i%2)
@@ -115,7 +113,7 @@ class AURA(QMainWindow):
         p=Panel()
         for line in ["Pointing — cursor movement","Pinch — click","Peace — scroll","Hold fist — emergency pause","Hold open palm — resume"]:
             x=QLabel("✦  "+line); p.box.addWidget(x)
-        self.camera_check=QCheckBox("Enable camera for the next session"); self.camera_check.setChecked(self.settings.get("camera",True)); self.camera_check.stateChanged.connect(self.persist_checks); p.box.addWidget(self.camera_check)
+        camera_note=QLabel("Camera is required by the current gesture engine. Select the webcam with --camera when launching from the terminal."); camera_note.setObjectName("Muted"); camera_note.setWordWrap(True); p.box.addWidget(camera_note)
         l.addWidget(p); l.addStretch(); return w
 
     def memory_page(self):
@@ -156,12 +154,11 @@ class AURA(QMainWindow):
 
     def persist_checks(self):
         self.settings["voice"]=self.voice_check.isChecked()
-        self.settings["camera"]=self.camera_check.isChecked()
         self.save_settings()
 
     def reset_settings(self):
-        self.settings={"voice":True,"camera":True,"confirm_live":True}; self.save_settings()
-        self.voice_check.setChecked(True); self.camera_check.setChecked(True)
+        self.settings={"voice":True,"confirm_live":True}; self.save_settings()
+        self.voice_check.setChecked(True)
 
     def start_safe(self):
         if self.process and self.process.poll() is None: return
@@ -169,8 +166,13 @@ class AURA(QMainWindow):
         if not python.exists(): python=Path(sys.executable)
         args=[str(python),str(ROOT/"aura_controls.py")]
         if not self.voice_check.isChecked(): args.append("--no-voice")
-        self.process=subprocess.Popen(args,cwd=ROOT)
-        self.status.setText("Safe preview running • mouse untouched")
+        try:
+            self.process=subprocess.Popen(args,cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+            self.status.setText("Starting safe preview…")
+        except OSError as exc:
+            QMessageBox.critical(self,"Could not start AURA",f"AURA could not launch its controller.\n\n{exc}")
+            self.process=None
+            self.status.setText("Launch failed")
 
     def stop_session(self):
         if self.process and self.process.poll() is None:
@@ -182,7 +184,7 @@ class AURA(QMainWindow):
     def refresh_status(self):
         if self.process and self.process.poll() is not None:
             code=self.process.returncode; self.process=None
-            self.status.setText(f"Session ended (exit {code})")
+            self.status.setText("Session stopped" if code == 0 else f"Session ended with an error (exit {code}). Check camera, dependencies and microphone permissions.")
 
     def closeEvent(self,event):
         self.stop_session(); event.accept()
